@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#06152d">
+<title>JARVIS — Personal Assistant</title>
+<style>
+:root{--bg:#030914;--panel:#071a33;--cyan:#45d9ff;--blue:#168bff;--muted:#9bbbd0;--line:#17466b}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 20%,#0b3156 0%,#061326 42%,var(--bg) 78%);color:#eafaff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{width:min(760px,100%);margin:auto;padding:24px 16px 40px}
+header{text-align:center;margin:8px 0 22px}
+.kicker{letter-spacing:.35em;color:var(--cyan);font-size:.72rem}
+h1{font-size:clamp(2.2rem,9vw,4rem);letter-spacing:.16em;margin:8px 0;color:#e8faff;text-shadow:0 0 22px #168bff}
+.sub{color:var(--muted);font-size:.9rem}
+.orb-wrap{display:grid;place-items:center;margin:24px auto}
+.orb{width:178px;height:178px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--cyan);box-shadow:0 0 18px #168bff, inset 0 0 28px #168bff55;position:relative;background:radial-gradient(circle,#164d79 0%,#092441 55%,#041020 75%);animation:pulse 3s infinite}
+.orb:before,.orb:after{content:"";position:absolute;border:1px solid #45d9ff88;border-radius:50%;inset:-12px}
+.orb:after{inset:-23px;border-style:dashed;animation:spin 24s linear infinite}
+.orb span{font-size:2.1rem;color:white;text-shadow:0 0 12px var(--cyan);letter-spacing:.12em}
+@keyframes pulse{50%{box-shadow:0 0 34px #168bff,inset 0 0 38px #168bff88}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.card{background:linear-gradient(145deg,#0a2340dd,#061326ee);border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 12px 34px #0005}
+.status{color:var(--cyan);font-size:.88rem;min-height:1.4em;text-align:center}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+input{flex:1;min-width:180px;background:#020b17;color:white;border:1px solid #28618a;border-radius:12px;padding:14px;font:inherit;outline:none}
+button{border:1px solid #3ccfff;background:linear-gradient(135deg,#0876c9,#064b8b);color:white;border-radius:12px;padding:13px 17px;font:600  .95rem system-ui;cursor:pointer}
+button.secondary{background:#0b2038;border-color:#245477}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.5}
+#reply{white-space:pre-wrap;line-height:1.55;color:#e2f7ff;min-height:48px}
+.small{font-size:.82rem;color:var(--muted);line-height:1.5}
+.pills{display:flex;gap:8px;flex-wrap:wrap}
+.pills button{font-size:.82rem;padding:9px 12px}
+footer{text-align:center;color:#6f96b1;font-size:.75rem;margin-top:22px}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker">PERSONAL AI INTERFACE</div>
+  <h1>J.A.R.V.I.S.</h1>
+  <div class="sub">Just A Rather Very Intelligent System</div>
+</header>
+<div class="orb-wrap"><div class="orb" aria-label="Jarvis interface"><span>J</span></div></div>
+<div class="card">
+  <div id="status" class="status">SYSTEM READY · Tap the microphone to speak</div>
+  <div class="row" style="justify-content:center;margin:15px 0">
+    <button id="mic" type="button">🎙 Start listening</button>
+    <button id="stop" class="secondary" type="button">■ Stop voice</button>
+  </div>
+  <div class="row">
+    <input id="command" type="text" placeholder="Type a command, e.g. what time is it?" autocomplete="off">
+    <button id="send" type="button">Send</button>
+  </div>
+</div>
+<div class="card">
+  <div class="small" style="margin-bottom:8px">JARVIS RESPONSE</div>
+  <div id="reply" aria-live="polite">Good day. I am Jarvis, your personal assistant. How may I help you?</div>
+</div>
+<div class="card">
+  <div style="font-weight:650;margin-bottom:10px">Quick commands</div>
+  <div class="pills">
+    <button class="secondary" data-cmd="What time is it?">Time</button>
+    <button class="secondary" data-cmd="What is today's date?">Date</button>
+    <button class="secondary" data-cmd="Tell me a study tip">Study tip</button>
+    <button class="secondary" data-cmd="Open YouTube">Open YouTube</button>
+    <button class="secondary" data-cmd="Open Google">Open Google</button>
+    <button class="secondary" data-cmd="Hello Jarvis">Hello</button>
+  </div>
+</div>
+<div class="card">
+  <div style="font-weight:650;margin-bottom:8px">Voice settings</div>
+  <div class="small">Preferred language: English (India) · Preferred voice: Female, when available on your tablet.</div>
+  <div class="row" style="margin-top:12px">
+    <button id="testVoice" class="secondary" type="button">Test voice</button>
+    <button id="clear" class="secondary" type="button">Clear response</button>
+  </div>
+</div>
+<div class="card small">
+  <b>What this first version can do:</b> voice input, spoken replies, time/date, a study tip, greetings and opening a few websites. It is a starter assistant, not yet a connected generative AI. Voice recognition may require internet and browser permission. Female English (India) speech depends on voices installed on your Android device.
+</div>
+<footer>JARVIS STARTER · Runs in your browser · No account or API key required</footer>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const status = $('status'), reply = $('reply'), command = $('command');
+  let recognition = null;
+  let listening = false;
+
+  function setStatus(message){ status.textContent = message; }
+
+  function speak(text){
+    if (!('speechSynthesis' in window)) {
+      setStatus('Speech output is not supported in this browser.');
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'en-IN';
+    const voices = window.speechSynthesis.getVoices();
+    const indianEnglish = voices.filter(v => /^en-IN$/i.test(v.lang));
+    const femaleLike = indianEnglish.find(v => /female|woman|heera|priya/i.test(v.name));
+    utterance.voice = femaleLike || indianEnglish[0] || voices.find(v => /^en/i.test(v.lang)) || null;
+    utterance.rate = 0.96;
+    utterance.pitch = 1.08;
+    utterance.onstart = () => setStatus('JARVIS SPEAKING');
+    utterance.onend = () => setStatus('SYSTEM READY');
+    utterance.onerror = () => setStatus('Voice playback unavailable. Check tablet sound settings.');
+    window.speechSynthesis.speak(utterance);
+  }
+
+  function respond(text, shouldSpeak=true){
+    reply.textContent = text;
+    if (shouldSpeak) speak(text);
+    else setStatus('SYSTEM READY');
+  }
+
+  function handleCommand(raw){
+    const q = raw.trim().toLowerCase();
+    if (!q) return;
+    command.value = raw;
+    if (/\b(time|clock)\b/.test(q)) {
+      respond('The time is ' + new Date().toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'} ) + '.');
+    } else if (/\b(date|day|today)\b/.test(q)) {
+      respond('Today is ' + new Date().toLocaleDateString('en-IN',{weekday:'long',year:'numeric',month:'long',day:'numeric'}) + '.');
+    } else if (/\b(hello|hi|hey|good morning|good evening)\b/.test(q)) {
+      respond('Hello. Jarvis is online and ready to assist you.');
+    } else if (q.includes('study tip') || q.includes('study advice')) {
+      respond('Here is a study tip: choose one small topic, study it for twenty-five minutes, then close your notes and recall the main points from memory.');
+    } else if (q.includes('open youtube')) {
+      respond('Opening YouTube.');
+      window.open('https://www.youtube.com/','_blank','noopener');
+    } else if (q.includes('open google') || q.includes('search google')) {
+      respond('Opening Google.');
+      window.open('https://www.google.com/','_blank','noopener');
+    } else if (q.includes('help') || q.includes('what can you do')) {
+      respond('I can tell you the time and date, give you a study tip, greet you, and open Google or YouTube. More AI features can be added next.');
+    } else {
+      respond('I heard: ' + raw + '. I am currently a starter assistant. I do not have a connected AI brain yet.');
+    }
+  }
+
+  function startListening(){
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      setStatus('Voice recognition is not available here. Try Chrome and use the text box.');
+      respond('Voice recognition is not supported in this browser. You can type your command instead.', false);
+      return;
+    }
+    if (listening && recognition) recognition.stop();
+    recognition = new SpeechRecognition();
+    recognition.lang = 'en-IN';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.onstart = () => { listening = true; setStatus('LISTENING · Speak now'); $('mic').textContent='🎙 Listening…'; };
+    recognition.onresult = event => handleCommand(event.results[0][0].transcript);
+    recognition.onerror = event => {
+      setStatus('Voice input issue: ' + event.error + '. You can type a command.');
+      $('mic').textContent='🎙 Start listening';
+      listening = false;
+    };
+    recognition.onend = () => { listening = false; $('mic').textContent='🎙 Start listening'; if (!status.textContent.startsWith('Voice input issue')) setStatus('SYSTEM READY'); };
+    try { recognition.start(); } catch(e) { setStatus('Could not start microphone. Try again.'); }
+  }
+
+  $('mic').addEventListener('click', startListening);
+  $('stop').addEventListener('click', () => {
+    if (recognition) recognition.stop();
+    window.speechSynthesis && window.speechSynthesis.cancel();
+    listening = false; $('mic').textContent='🎙 Start listening'; setStatus('VOICE STOPPED');
+  });
+  $('send').addEventListener('click', () => handleCommand(command.value));
+  command.addEventListener('keydown', e => { if(e.key==='Enter') handleCommand(command.value); });
+  $('testVoice').addEventListener('click', () => speak('Hello. I am Jarvis. Voice system test successful.'));
+  $('clear').addEventListener('click', () => { reply.textContent=''; command.value=''; setStatus('SYSTEM READY'); });
+  document.querySelectorAll('[data-cmd]').forEach(button => button.addEventListener('click', () => handleCommand(button.dataset.cmd)));
+  if ('speechSynthesis' in window) window.speechSynthesis.onvoiceschanged = () => {};
+})();
+</script>
+</body>
+</html>
